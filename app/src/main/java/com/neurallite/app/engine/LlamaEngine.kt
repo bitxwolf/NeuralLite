@@ -84,6 +84,9 @@ internal class EngineCoordinator(
     private val _isInferring = MutableStateFlow(false)
     val isInferring: StateFlow<Boolean> = _isInferring.asStateFlow()
 
+    private val _activeCancelTokenFlow = MutableStateFlow<AtomicBoolean?>(null)
+    val activeCancelTokenFlow: StateFlow<AtomicBoolean?> = _activeCancelTokenFlow.asStateFlow()
+
     suspend fun loadModelSafe(
         modelPath: String,
         nThreads: Int,
@@ -208,6 +211,7 @@ internal class EngineCoordinator(
                         } else {
                             bridge.resetStopFlag(h)
                             activeCancelToken = effectiveCancelToken
+                            _activeCancelTokenFlow.value = effectiveCancelToken
                             _error.value = null
                             _isInferring.value = true
                             h
@@ -270,6 +274,7 @@ internal class EngineCoordinator(
                     synchronized(handleLock) {
                         _isInferring.value = false
                         activeCancelToken = null
+                        _activeCancelTokenFlow.value = null
                     }
                 }
             }
@@ -290,6 +295,19 @@ internal class EngineCoordinator(
         token.set(true)
         synchronized(handleLock) {
             if (activeCancelToken === token) {
+                val handle = activeHandle.get()
+                if (handle != -1L) {
+                    bridge.stopInference(handle)
+                }
+            }
+        }
+    }
+
+    fun stopInferenceIf(predicate: (AtomicBoolean?) -> Boolean) {
+        synchronized(handleLock) {
+            val active = activeCancelToken
+            if (_isInferring.value && predicate(active)) {
+                active?.set(true)
                 val handle = activeHandle.get()
                 if (handle != -1L) {
                     bridge.stopInference(handle)
@@ -421,6 +439,7 @@ object LlamaEngine {
     val error: StateFlow<LlamaError?> = coordinator.error
     val modelInfo: StateFlow<String?> = coordinator.modelInfo
     val isInferring: StateFlow<Boolean> = coordinator.isInferring
+    val activeCancelToken: StateFlow<AtomicBoolean?> = coordinator.activeCancelTokenFlow
 
     // ── JNI declarations ─────────────────────────────────────────────────────
     private external fun loadModel(modelPathBytes: ByteArray, nThreads: Int, nCtx: Int): Long
@@ -489,6 +508,12 @@ object LlamaEngine {
      * queued client from cancelling another client's active inference.
      */
     fun stopInferenceIfMatching(token: AtomicBoolean) = coordinator.stopInferenceIfMatching(token)
+
+    /**
+     * Stop only if [predicate] holds for the active inference token while inferring.
+     */
+    fun stopInferenceIf(predicate: (AtomicBoolean?) -> Boolean) =
+        coordinator.stopInferenceIf(predicate)
 
     /**
      * Unload the active model and free native memory.

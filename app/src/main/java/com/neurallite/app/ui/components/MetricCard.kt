@@ -1,28 +1,28 @@
 package com.neurallite.app.ui.components
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.neurallite.app.ui.theme.NeuralliteColors
+import com.neurallite.app.ui.theme.NeuralliteMono
+import com.neurallite.app.ui.theme.NeuralliteSpace
 
 /**
- * A compact metric display card used throughout the Neurallite dashboard.
+ * Compact hairline-bordered metric card with sans label and monospace telemetry value.
  */
 @Composable
 fun MetricCard(
@@ -30,49 +30,41 @@ fun MetricCard(
     value: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
+    valueColor: Color = NeuralliteColors.textPrimary,
+    maxValueLines: Int = 1,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-
-    Card(
-        modifier = modifier
-            .border(
-                width = 1.dp,
-                color = NeuralliteColors.accent.copy(alpha = 0.15f),
-                shape = shape,
-            ),
-        shape = shape,
-        colors = CardDefaults.cardColors(
-            containerColor = NeuralliteColors.surface,
-        ),
+    ObsidianSurfaceCard(
+        modifier = modifier,
+        containerColor = NeuralliteColors.surfaceLevel1,
+        borderColor = NeuralliteColors.borderHairline,
+        shape = MaterialTheme.shapes.medium,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = NeuralliteColors.accent,
-                modifier = Modifier.size(28.dp),
-            )
+        Column(modifier = Modifier.padding(NeuralliteSpace.md)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = NeuralliteColors.textSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(NeuralliteSpace.sm))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = NeuralliteColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(NeuralliteSpace.sm))
 
-            Text(
-                text = title,
-                fontSize = 12.sp,
-                color = Color.White.copy(alpha = 0.6f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            val isLongValue = value.length > 12
+            val isLongValue = value.length > 10 || maxValueLines > 1
             Text(
                 text = value,
-                fontSize = if (isLongValue) 14.sp else 20.sp,
-                lineHeight = if (isLongValue) 18.sp else 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = NeuralliteColors.accent,
-                maxLines = if (isLongValue) 2 else 1,
+                style = if (isLongValue) NeuralliteMono.monoMedium else NeuralliteMono.monoLarge,
+                color = valueColor,
+                maxLines = maxValueLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }

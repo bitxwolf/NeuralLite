@@ -33,9 +33,9 @@
 
 ## Overview
 
-**NeuralLite** (`com.neurallite.app`) packages a native `llama.cpp` inference engine (`libllama_android.so`) inside an Android Foreground Service and exposes an **OpenAI-compatible HTTP server** (`NanoHTTPD`) on your local network (default port `8080`).
+**NeuralLite** (`com.neurallite.app`) packages a native `llama.cpp` inference engine (`libllama_android.so`) inside an Android Foreground Service and combines **private on-device Chat** with an **OpenAI-compatible HTTP server** (`NanoHTTPD`) on your local network (default port `8080`).
 
-Any tool that speaks the OpenAI protocol — `curl`, the official Python/JS `openai` SDKs, Open WebUI, or LangChain — can target your phone's LAN IP and receive non-streaming completions or real-time Server-Sent Events (SSE) token streams.
+Any tool that speaks the OpenAI protocol — `curl`, the official Python/JS `openai` SDKs, Open WebUI, or LangChain — can target your phone's LAN IP and receive non-streaming completions or real-time Server-Sent Events (SSE) token streams, while local Chat sessions run independently without polluting server request metrics or logs.
 
 ---
 
@@ -43,6 +43,7 @@ Any tool that speaks the OpenAI protocol — `curl`, the official Python/JS `ope
 
 | Capability | Details |
 |---|---|
+| **On-Device Chat Hub** | Multi-turn streaming local chat using model-aware prompt templates, fenced code blocks, per-reply `tok/s` telemetry, copy/clear actions, token-isolated **Stop**, and clean queueing behind active HTTP inference |
 | **OpenAI-Compatible REST API** | `GET /health`, `GET /v1/models`, `GET /v1/models/neurallite-local`, `POST /v1/chat/completions`, `POST /v1/completions`, and `OPTIONS *` |
 | **SSE Streaming & Disconnect Abort** | Non-gzipped `text/event-stream` chunked responses with `finish_reason`, optional `stream_options.include_usage`, and immediate inference cancellation if the client drops the socket |
 | **Native `llama.cpp` (`b3248`) JNI Engine** | CPU-optimized `libllama_android.so` with `EngineCoordinator` mutex serialization, UTF-8 `ByteArray` JNI transport, chunked prompt batching (`<= 512` tokens/step), and `n_ctx` overflow protection |
@@ -51,7 +52,7 @@ Any tool that speaks the OpenAI protocol — `curl`, the official Python/JS `ope
 | **Curated GGUF Model Manager** | Wi-Fi `DownloadManager` downloads with live progress, pause notes, cancellation, GGUF header/size validation, sequential model switching, unload, and per-model or bulk deletion |
 | **Persistent Foreground Server** | `dataSync` foreground service with configurable Port, CORS, mDNS (`_neurallite._tcp.`), Wi-Fi High-Perf lock, Partial Wake Lock, and ongoing notification with Stop action |
 | **Encrypted Bearer Auth** | Auto-generated UUID v4 token stored in `EncryptedSharedPreferences` (`AES256_SIV` / `AES256_GCM`), excluded from cloud backups, with live in-place token rotation |
-| **4-Tab Dark Neon Compose UI** | Material 3 UI (`Detect`, `Models`, `Server`, `Config`) with persisted settings, real LAN IP display, live request/throughput counters, and a rolling 50-entry color-coded request log |
+| **Obsidian 3-Hub + Slide-Over UI** | Material 3 **Obsidian Monochrome + Soft Emerald** UI across 3 bottom hubs (`Chat`, `Models`, `Server`) and a segmented `Hardware \| Config` drawer with persisted settings, real LAN IP display, live counters, and rolling 50-entry request log |
 
 ---
 
@@ -75,7 +76,7 @@ NeuralLite/
 │       │   │   └── llama/                    # Vendored llama.cpp (tag b3248) sources
 │       │   ├── java/com/neurallite/app/
 │       │   │   ├── NeuralliteApp.kt          # Lightweight Application entry point
-│       │   │   ├── MainActivity.kt           # Dark edge-to-edge Scaffold & 4-tab NavHost
+│       │   │   ├── MainActivity.kt           # Dark edge-to-edge Scaffold, Drawer & 3-hub NavHost
 │       │   │   ├── engine/LlamaEngine.kt     # EngineCoordinator (Mutex + AtomicLong + JNI)
 │       │   │   ├── hardware/HardwareScanner.kt # EGL GPU, RAM/CPU/Storage scan & Tier 1-4
 │       │   │   ├── models/
@@ -85,11 +86,11 @@ NeuralLite/
 │       │   │   │   ├── ServerEvent.kt        # RequestReceived, RequestCompleted, Lifecycle events
 │       │   │   │   ├── NeuralliteServer.kt   # NanoHTTPD router, UTF-8/chunked body, SSE pipe
 │       │   │   │   └── NeuralliteServerService.kt # Foreground service, NSD, locks, TokenStore
-│       │   │   ├── ui/                       # Dark Neon theme, components & 4 screen composables
-│       │   │   └── viewmodel/NeuralliteViewModel.kt # Persisted Config & reactive StateFlows
+│       │   │   ├── ui/                       # Obsidian theme, primitives, Drawer & 3 hub screens
+│       │   │   └── viewmodel/                # ChatController, NeuralliteViewModel & Config
 │       │   └── res/xml/                      # backup_rules.xml & data_extraction_rules.xml
-│       ├── test/                             # 56 JVM unit tests (Engine, Hardware, Catalog, Server)
-│       └── androidTest/                      # Compose UI, service, and Config persistence tests
+│       ├── test/                             # 65 JVM unit tests (Engine, Hardware, Catalog, Server, Chat)
+│       └── androidTest/                      # Compose UI, swipe/drawer, service & Config tests
 ├── payload.json                              # Sample chat completion request payload
 └── NeuralLite.apk                            # Pre-built ARM64 release APK
 ```
@@ -104,7 +105,7 @@ NeuralLite/
 
 ## Hardware Detection & Tier System
 
-Tap **Run Hardware Scan** on the **Detect** tab to evaluate your device (`HardwareScanner` runs on `Dispatchers.IO`, detects the GPU via an offscreen `EGL10`/`GLES10` context, and caches the `HardwareProfile` in `SharedPreferences("neurallite_hardware")` for instant startup restoration):
+Tap **Run Hardware Scan** inside the **Hardware** drawer (open via the top-bar menu icon, **HW** pill, or left swipe) to evaluate your device (`HardwareScanner` runs on `Dispatchers.IO`, detects the GPU via an offscreen `EGL10`/`GLES10` context, and caches the `HardwareProfile` in `SharedPreferences("neurallite_hardware")` for instant startup restoration):
 
 | Tier | Label | Criteria (`1 GB = 1,073,741,824 B`) | Recommended Models |
 |---|---|---|---|
@@ -204,10 +205,12 @@ for chunk in stream:
 
 ## App Screens
 
-1. **Detect:** One-tap animated radar scan, color-coded Hardware Tier card (`Tier 1`–`Tier 4`), equal-height 2x2 metric grid (`Total RAM`, `CPU Cores`, `GPU`, `Free Storage`), **Model Capability Range** bar, and device details (`ABI`, `API Level`, `Available RAM`).
-2. **Models:** Reactive storage bar (`GB used · GB free`), scan prompt when hardware hasn't been scanned yet, dismissible engine error banner, tier-sorted catalog cards with **Best Match** and non-blocking **Insufficient RAM** chips, and full download/cancel/load/unload/switch/delete controls.
-3. **Server:** Pulsing Start/Stop button (prompts for `POST_NOTIFICATIONS` on Android 13+), active model status, conditional **Stop Active Inference** control during generation, tap-to-copy `Local` and real `LAN` endpoint URLs, masked/copyable/regenerable Bearer API token, cumulative `Requests` and `Avg tok/s` metrics, and a rolling 50-entry color-coded **Request Log** (`HH:mm:ss · METHOD /path · STATUS · XXms`) with **Clear**.
-4. **Config:** Persisted **Inference** (`Context Window`, `CPU Threads`, `Temperature`, `Max Tokens`) and **Server** (`Port` `1024–65535`, `CORS Headers`, `mDNS / Bonjour`, `Wake Lock`) settings, pending reload/restart hints, **App Info**, and **Clear All Models** danger zone.
+1. **Chat:** Multi-turn local streaming chat with top-bar active-model switcher pill + bottom sheet, starter prompt chips, fenced code blocks, per-reply `tok/s` telemetry, copy/clear actions, token-isolated **Stop**, and automatic queueing behind active HTTP server requests.
+2. **Models:** Reactive storage bar (`GB used · GB free`), filter chips (`All`, `Downloaded`, `Compatible`), hardware scan prompt, tier-sorted catalog cards with **Best Match** and non-blocking **Insufficient RAM** chips, plus download/cancel/load/unload/switch/delete controls.
+3. **Server:** Compact status/port card with Start/Stop button (prompts for `POST_NOTIFICATIONS` on Android 13+), active model status, `Chat active` isolation badge, conditional **Stop Active Inference** control during HTTP generation, tap-to-copy `Local` and `LAN` endpoint URLs, masked/copyable/regenerable Bearer API token, `Requests` and `Avg tok/s` metrics, and a rolling 50-entry color-coded **Request Log** with **Clear**.
+4. **Slide-Over Drawer (`Hardware | Config`):** Accessible via Menu icon, top-bar `HW`/tier pill, Settings gear, or horizontal swipe (`Hardware` tab supports swipe-to-close; `Config` disables swipe-to-close to protect the `Temperature` slider):
+   - **Hardware:** Hardware tier chip, 2x2 numeric grid (`Total RAM`, `CPU Cores`, `Available RAM`, `Free Storage`), full-width `GPU` card, **Model Capability Range** bar, and `Device Specs` (`ABI`, `API Level`).
+   - **Config:** Persisted **Inference** (`Context Window`, `CPU Threads`, `Temperature`, `Max Tokens`) and **Server** (`Port` `1024–65535`, `CORS Headers`, `mDNS / Bonjour`, `Wake Lock`), **App Info**, and **Clear All Models** confirmation dialog.
 
 ---
 
@@ -223,7 +226,7 @@ for chunk in stream:
 ## Installation
 
 1. Sideload **[NeuralLite.apk](NeuralLite.apk)** onto an ARM64 Android device (`Android 8.0+` / API 26+, *"Install from unknown apps"* enabled). *(Note: the bundled `NeuralLite.apk` is signed with a debug certificate for sideloading/testing.)*
-2. Open **NeuralLite** -> **Detect** -> tap the radar button to **Run Hardware Scan**.
+2. Open **NeuralLite** -> tap the top-bar **HW** pill (or swipe from the left) -> tap **Run Hardware Scan**.
 3. Open **Models** -> download a model suited to your tier -> tap **Load Model**.
 4. Open **Server** -> tap **Start** (grant notification permission if prompted on Android 13+).
 5. Copy the **LAN** URL and **API Token** into your client.
@@ -251,7 +254,7 @@ Requires **JDK 17**, **Android SDK Platform 34**, **NDK**, and **CMake 3.22.1**.
 # Build release APK (arm64-v8a)
 .\gradlew.bat assembleRelease
 
-# Run JVM unit tests (56 tests across Engine, Hardware, Catalog, ModelManager, Server)
+# Run JVM unit tests (65 tests across Engine, Hardware, Catalog, ModelManager, Server, ChatController)
 .\gradlew.bat testDebugUnitTest
 
 # Run Android instrumented UI & service tests (requires attached device/emulator)

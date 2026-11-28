@@ -4,15 +4,19 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,29 +28,29 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.neurallite.app.models.ModelInfo
 import com.neurallite.app.models.ModelState
 import com.neurallite.app.ui.theme.NeuralliteColors
+import com.neurallite.app.ui.theme.NeuralliteMono
+import com.neurallite.app.ui.theme.NeuralliteSpace
 
 /**
- * Card displaying model metadata, compatibility badges, and state-driven actions.
+ * Obsidian card displaying model metadata, compatibility pills, and state-driven actions.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -62,16 +66,16 @@ fun ModelCard(
     onDelete: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val cardShape = RoundedCornerShape(16.dp)
-
-    Card(
+    val isLoaded = state is ModelState.Loaded
+    ObsidianSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = cardShape,
-        colors = CardDefaults.cardColors(containerColor = NeuralliteColors.surface),
+        containerColor = NeuralliteColors.surfaceLevel1,
+        borderColor = if (isLoaded) NeuralliteColors.emeraldBorder else NeuralliteColors.borderHairline,
+        shape = MaterialTheme.shapes.large,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(NeuralliteSpace.lg)) {
 
-            // ── Header: name + param size + "Best Match" badge ──────────
+            // ── Header: name + param size + Active/Best Match pill ─────────
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
@@ -82,97 +86,70 @@ fun ModelCard(
                 ) {
                     Text(
                         text = model.displayName,
-                        fontSize = 18.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = NeuralliteColors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(NeuralliteSpace.sm))
                     Text(
                         text = model.parameterSize,
-                        fontSize = 14.sp,
-                        color = Color.White.copy(alpha = 0.65f),
+                        style = NeuralliteMono.monoSmall,
+                        color = NeuralliteColors.textSecondary,
                     )
                 }
 
-                if (isRecommended) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Best Match",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = NeuralliteColors.success,
-                        modifier = Modifier
-                            .background(
-                                color = NeuralliteColors.success.copy(alpha = 0.2f),
-                                shape = RoundedCornerShape(8.dp),
-                            )
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
+                if (isLoaded) {
+                    Spacer(modifier = Modifier.width(NeuralliteSpace.sm))
+                    StatusPill(label = "Active", tone = StatusTone.EMERALD, showDot = true)
+                } else if (isRecommended) {
+                    Spacer(modifier = Modifier.width(NeuralliteSpace.sm))
+                    StatusPill(label = "Best Match", tone = StatusTone.EMERALD)
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(NeuralliteSpace.sm))
 
-            // ── Quantization & non-blocking RAM warning badges ──────────
+            // ── Quantization & non-blocking RAM warning badges ─────────────
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(NeuralliteSpace.sm),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = model.quantization,
-                    fontSize = 12.sp,
-                    color = NeuralliteColors.accent,
+                    style = NeuralliteMono.monoLabel,
+                    color = NeuralliteColors.textPrimary,
                     modifier = Modifier
-                        .background(
-                            color = NeuralliteColors.accent.copy(alpha = 0.2f),
-                            shape = RoundedCornerShape(6.dp),
-                        )
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(NeuralliteColors.surfaceLevel2)
+                        .border(1.dp, NeuralliteColors.borderHairline, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
 
                 if (isRamWarning) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .background(
-                                color = NeuralliteColors.warning.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(6.dp),
-                            )
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Warning,
-                            contentDescription = "Insufficient RAM",
-                            tint = NeuralliteColors.warning,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Insufficient RAM (%.1f GB req)".format(model.ramRequiredGB),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = NeuralliteColors.warning,
-                        )
-                    }
+                    StatusPill(
+                        label = "Low RAM (%.1f GB req)".format(model.ramRequiredGB),
+                        tone = StatusTone.AMBER,
+                        icon = Icons.Default.Warning,
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(NeuralliteSpace.md))
 
-            // ── Info row: size · tok/s · context ────────────────────────
+            // ── Monospace specs row: size · tok/s · context ────────────────
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(NeuralliteSpace.lg),
+                verticalArrangement = Arrangement.spacedBy(NeuralliteSpace.sm),
             ) {
-                InfoItem(label = "Size", value = "%.1f GB".format(model.fileSizeGB))
-                InfoItem(label = "Speed", value = "${model.estimatedTokensPerSec} tok/s")
-                InfoItem(label = "Context", value = "${model.contextLength}")
+                ModelSpecItem(label = "Size", value = "%.1f GB".format(model.fileSizeGB))
+                ModelSpecItem(label = "Speed", value = "${model.estimatedTokensPerSec} tok/s")
+                ModelSpecItem(label = "Context", value = "${model.contextLength}")
             }
 
-            // ── Tags ────────────────────────────────────────────────────
+            // ── Tags ───────────────────────────────────────────────────────
             if (model.tags.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 FlowRow(
@@ -182,14 +159,13 @@ fun ModelCard(
                     model.tags.forEach { tag ->
                         Text(
                             text = tag,
-                            fontSize = 11.sp,
-                            color = NeuralliteColors.accent.copy(alpha = 0.85f),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NeuralliteColors.textSecondary,
                             modifier = Modifier
-                                .background(
-                                    color = NeuralliteColors.accent.copy(alpha = 0.15f),
-                                    shape = RoundedCornerShape(6.dp),
-                                )
-                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(NeuralliteColors.surfaceLevel2)
+                                .border(1.dp, NeuralliteColors.borderHairline, RoundedCornerShape(6.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
                 }
@@ -197,7 +173,7 @@ fun ModelCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // ── State-dependent action area ─────────────────────────────
+            // ── State-dependent action area ────────────────────────────────
             AnimatedContent(
                 targetState = state,
                 contentKey = { it::class },
@@ -209,15 +185,17 @@ fun ModelCard(
                         Button(
                             onClick = onDownload,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = NeuralliteColors.accent,
-                                contentColor = Color.Black,
+                                containerColor = NeuralliteColors.primary,
+                                contentColor = NeuralliteColors.onPrimary,
                             ),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Download,
-                                contentDescription = "Download",
+                                contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -229,24 +207,27 @@ fun ModelCard(
                         Column {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(NeuralliteSpace.sm),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 val pct = (currentState.progress * 100).toInt()
                                 Text(
                                     text = currentState.statusNote?.let { "$it ($pct%)" } ?: "$pct%",
-                                    fontSize = 13.sp,
+                                    style = NeuralliteMono.monoSmall,
                                     fontWeight = FontWeight.Medium,
-                                    color = NeuralliteColors.accent,
+                                    color = NeuralliteColors.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
-                                TextButton(onClick = onCancel) {
+                                TextButton(
+                                    onClick = onCancel,
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) {
                                     Text(
                                         "Cancel",
-                                        color = Color.White.copy(alpha = 0.75f),
-                                        fontSize = 13.sp,
+                                        color = NeuralliteColors.textSecondary,
+                                        style = MaterialTheme.typography.labelLarge,
                                     )
                                 }
                             }
@@ -256,8 +237,8 @@ fun ModelCard(
                                     .fillMaxWidth()
                                     .height(6.dp)
                                     .clip(RoundedCornerShape(3.dp)),
-                                color = NeuralliteColors.accent,
-                                trackColor = NeuralliteColors.accent.copy(alpha = 0.15f),
+                                color = NeuralliteColors.primary,
+                                trackColor = NeuralliteColors.surfaceLevel3,
                             )
                         }
                     }
@@ -271,22 +252,27 @@ fun ModelCard(
                                 onClick = onLoad,
                                 enabled = !isAnyModelLoading,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = NeuralliteColors.accent,
-                                    contentColor = Color.Black,
-                                    disabledContainerColor = NeuralliteColors.surfaceVariant,
-                                    disabledContentColor = Color.White.copy(alpha = 0.6f),
+                                    containerColor = NeuralliteColors.primary,
+                                    contentColor = NeuralliteColors.onPrimary,
+                                    disabledContainerColor = NeuralliteColors.surfaceLevel3,
+                                    disabledContentColor = NeuralliteColors.textMuted,
                                 ),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.weight(1f),
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
                             ) {
                                 Text("Load Model", fontWeight = FontWeight.SemiBold)
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            IconButton(onClick = onDelete) {
+                            Spacer(modifier = Modifier.width(NeuralliteSpace.sm))
+                            IconButton(
+                                onClick = onDelete,
+                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
                                     contentDescription = "Delete model",
-                                    tint = NeuralliteColors.error.copy(alpha = 0.85f),
+                                    tint = NeuralliteColors.rose,
                                 )
                             }
                         }
@@ -296,18 +282,20 @@ fun ModelCard(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
                         ) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = NeuralliteColors.accent,
+                                modifier = Modifier.size(18.dp),
+                                color = NeuralliteColors.primary,
                                 strokeWidth = 2.dp,
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "Loading…",
-                                fontSize = 14.sp,
-                                color = Color.White.copy(alpha = 0.7f),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = NeuralliteColors.textSecondary,
                             )
                         }
                     }
@@ -317,31 +305,29 @@ fun ModelCard(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = "Active",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = NeuralliteColors.success,
+                            OutlinedButton(
+                                onClick = onUnload,
+                                border = BorderStroke(1.dp, NeuralliteColors.borderStrong),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = NeuralliteColors.surfaceLevel2,
+                                    contentColor = NeuralliteColors.textPrimary,
+                                ),
+                                shape = MaterialTheme.shapes.medium,
                                 modifier = Modifier
-                                    .background(
-                                        color = NeuralliteColors.success.copy(alpha = 0.2f),
-                                        shape = RoundedCornerShape(20.dp),
-                                    )
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                            TextButton(onClick = onUnload) {
-                                Text(
-                                    text = "Unload",
-                                    color = NeuralliteColors.accent,
-                                    fontWeight = FontWeight.Medium,
-                                )
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                            ) {
+                                Text("Unload", fontWeight = FontWeight.Medium)
                             }
-                            IconButton(onClick = onDelete) {
+                            Spacer(modifier = Modifier.width(NeuralliteSpace.sm))
+                            IconButton(
+                                onClick = onDelete,
+                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
                                     contentDescription = "Delete model",
-                                    tint = NeuralliteColors.error.copy(alpha = 0.85f),
+                                    tint = NeuralliteColors.rose,
                                 )
                             }
                         }
@@ -351,8 +337,8 @@ fun ModelCard(
                         Column {
                             Text(
                                 text = currentState.message,
-                                fontSize = 12.sp,
-                                color = NeuralliteColors.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NeuralliteColors.rose,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -364,26 +350,32 @@ fun ModelCard(
                                 Button(
                                     onClick = onDownload,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = NeuralliteColors.error.copy(alpha = 0.2f),
-                                        contentColor = NeuralliteColors.error,
+                                        containerColor = NeuralliteColors.roseContainer,
+                                        contentColor = NeuralliteColors.rose,
                                     ),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.weight(1f),
+                                    border = BorderStroke(1.dp, NeuralliteColors.roseBorder),
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
-                                        contentDescription = "Retry",
+                                        contentDescription = null,
                                         modifier = Modifier.size(18.dp),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Retry", fontWeight = FontWeight.SemiBold)
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                IconButton(onClick = onDelete) {
+                                Spacer(modifier = Modifier.width(NeuralliteSpace.sm))
+                                IconButton(
+                                    onClick = onDelete,
+                                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                                ) {
                                     Icon(
                                         imageVector = Icons.Default.Delete,
                                         contentDescription = "Delete model",
-                                        tint = NeuralliteColors.error.copy(alpha = 0.85f),
+                                        tint = NeuralliteColors.rose,
                                     )
                                 }
                             }
@@ -396,18 +388,18 @@ fun ModelCard(
 }
 
 @Composable
-private fun InfoItem(label: String, value: String) {
+private fun ModelSpecItem(label: String, value: String) {
     Column {
         Text(
             text = label,
-            fontSize = 11.sp,
-            color = Color.White.copy(alpha = 0.65f),
+            style = MaterialTheme.typography.labelSmall,
+            color = NeuralliteColors.textMuted,
         )
         Text(
             text = value,
-            fontSize = 13.sp,
+            style = NeuralliteMono.monoSmall,
             fontWeight = FontWeight.Medium,
-            color = Color.White.copy(alpha = 0.85f),
+            color = NeuralliteColors.textPrimary,
         )
     }
 }

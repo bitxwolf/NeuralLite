@@ -529,5 +529,47 @@ class LlamaEngineContractTest {
         }
         assertTrue("CancellationException must not be swallowed", caughtCancel)
         assertFalse(coordinator.isInferring.value)
+        assertNull(coordinator.activeCancelTokenFlow.value)
+    }
+
+    @Test
+    fun `activeCancelTokenFlow tracks active run and stopInferenceIf checks predicate atomically`() = runBlocking(Dispatchers.Default) {
+        val bridge = FakeNativeBridge()
+        val coordinator = EngineCoordinator(bridge, Dispatchers.IO)
+        val modelFile = createDummyModelFile("m_pred.gguf")
+        assertTrue(coordinator.loadModelSafe(modelFile.absolutePath, nThreads = 2, nCtx = 1024, modelId = "m_pred"))
+
+        val started = CountDownLatch(1)
+        val allowFinish = CountDownLatch(1)
+        bridge.onRunInference = { _, stopFlag, _, outStats ->
+            started.countDown()
+            allowFinish.await(3, TimeUnit.SECONDS)
+            outStats[0] = 3
+            outStats[1] = 1
+            outStats[2] = if (stopFlag.get()) 2 else 0
+            if (stopFlag.get()) ByteArray(0) else "done".toByteArray(Charsets.UTF_8)
+        }
+
+        val chatToken = AtomicBoolean(false)
+        val job = async {
+            coordinator.runInferenceSafe("p", 16, 0.7f, false, chatToken) {}
+        }
+        assertTrue(started.await(3, TimeUnit.SECONDS))
+        assertTrue(coordinator.activeCancelTokenFlow.value === chatToken)
+
+        // Simulates Server's "Stop Active Inference" excluding chat-owned tokens
+        coordinator.stopInferenceIf { token -> token !== chatToken }
+        assertFalse(chatToken.get())
+        assertEquals(0, bridge.stopCount.get())
+
+        // Simulates Server's "Stop Active Inference" when a non-chat token is active
+        val otherToken = AtomicBoolean(false)
+        coordinator.stopInferenceIf { token -> token !== otherToken }
+        assertTrue(chatToken.get())
+        assertEquals(1, bridge.stopCount.get())
+
+        allowFinish.countDown()
+        assertEquals("cancelled", withTimeout(3000) { job.await().finishReason })
+        assertNull(coordinator.activeCancelTokenFlow.value)
     }
 }

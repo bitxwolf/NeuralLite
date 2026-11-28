@@ -15,26 +15,29 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -51,7 +54,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,23 +68,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.neurallite.app.models.ModelCatalog
 import com.neurallite.app.ui.components.MetricCard
+import com.neurallite.app.ui.components.ObsidianSurfaceCard
 import com.neurallite.app.ui.components.RequestLogRow
+import com.neurallite.app.ui.components.StatusPill
+import com.neurallite.app.ui.components.StatusTone
+import com.neurallite.app.ui.theme.NeuralliteColors
+import com.neurallite.app.ui.theme.NeuralliteMono
+import com.neurallite.app.ui.theme.NeuralliteMotion
+import com.neurallite.app.ui.theme.NeuralliteSpace
 import com.neurallite.app.viewmodel.NeuralliteViewModel
 
-private val Accent = Color(0xFF00E5FF)
-private val Success = Color(0xFF00E676)
-private val Error = Color(0xFFFF5252)
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ServerScreen(viewModel: NeuralliteViewModel) {
     val context = LocalContext.current
@@ -90,7 +97,9 @@ fun ServerScreen(viewModel: NeuralliteViewModel) {
     val visibleLogs by viewModel.serverEvents.collectAsState()
     val totalRequests by viewModel.totalRequests.collectAsState()
     val avgTokPerSec by viewModel.avgTokPerSec.collectAsState()
-    val isInferring by viewModel.isInferring.collectAsState()
+    val isServerInferring by viewModel.isServerInferring.collectAsState()
+    val isChatGenerating by viewModel.isChatGenerating.collectAsState()
+    val isChatQueued by viewModel.isChatQueued.collectAsState()
     val apiToken by viewModel.apiToken.collectAsState()
     val lanIp by viewModel.lanIp.collectAsState()
     val activePort by viewModel.activePort.collectAsState()
@@ -121,49 +130,99 @@ fun ServerScreen(viewModel: NeuralliteViewModel) {
         if (newestId != null && newestId != lastScrolledEventId) {
             lastScrolledEventId = newestId
             val headerCount = 5 + if (serverError != null) 1 else 0
-            listState.animateScrollToItem(headerCount + visibleLogs.size - 1)
+            listState.animateScrollToItem((headerCount + visibleLogs.size - 1).coerceAtLeast(0))
         }
+    }
+
+    val dotAlpha = if (serverRunning) {
+        val infiniteTransition = rememberInfiniteTransition(label = "serverStatusDot")
+        infiniteTransition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(NeuralliteMotion.STANDARD_MS * 4, easing = EaseInOutCubic),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "serverStatusAlpha",
+        ).value
+    } else {
+        1f
     }
 
     LazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(vertical = 16.dp)
+            .background(NeuralliteColors.canvas)
+            .padding(horizontal = NeuralliteSpace.lg),
+        verticalArrangement = Arrangement.spacedBy(NeuralliteSpace.md),
+        contentPadding = PaddingValues(vertical = NeuralliteSpace.lg),
     ) {
-        // ── Start / Stop Toggle ──────────────────────────────────────────────
-        item {
-            Column(
+        // ── Compact Horizontal Server Status Card ──────────────────────────
+        item(key = "status_card", contentType = "status_card") {
+            ObsidianSurfaceCard(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                containerColor = NeuralliteColors.surfaceLevel1,
+                borderColor = if (serverRunning) NeuralliteColors.emeraldBorder else NeuralliteColors.borderHairline,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (serverRunning) {
-                        val infiniteTransition = rememberInfiniteTransition(label = "serverPulse")
-                        val pulseScale by infiniteTransition.animateFloat(
-                            initialValue = 1f,
-                            targetValue = 1.1f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(1000, easing = EaseInOutCubic),
-                                repeatMode = RepeatMode.Reverse
-                            ),
-                            label = "serverPulseScale"
-                        )
-
+                Column(modifier = Modifier.padding(NeuralliteSpace.lg)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(NeuralliteSpace.md),
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(120.dp)
-                                .scale(pulseScale)
+                                .size(10.dp)
+                                .graphicsLayer { alpha = dotAlpha }
                                 .clip(CircleShape)
-                                .background(Success.copy(alpha = 0.15f))
+                                .background(
+                                    if (serverRunning) NeuralliteColors.emerald else NeuralliteColors.textMuted
+                                )
                         )
-                    }
 
-                    Button(
-                        onClick = {
+                        Column(modifier = Modifier.weight(1f)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(NeuralliteSpace.sm),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = if (serverRunning) "Server Running" else "Server Stopped",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = NeuralliteColors.textPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                )
+                                Text(
+                                    text = ":$displayPort",
+                                    style = NeuralliteMono.monoLabel,
+                                    color = if (serverRunning) NeuralliteColors.emerald else NeuralliteColors.textSecondary,
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(2.dp))
+
+                            Text(
+                                text = "Model: $activeModelName",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NeuralliteColors.textSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+
+                            if (isChatGenerating && !isChatQueued) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                StatusPill(
+                                    label = "Chat active",
+                                    tone = StatusTone.EMERALD,
+                                    showDot = true,
+                                )
+                            }
+                        }
+
+                        val toggleAction = {
                             if (serverRunning) {
                                 viewModel.stopServer(context)
                             } else {
@@ -178,76 +237,107 @@ fun ServerScreen(viewModel: NeuralliteViewModel) {
                                     viewModel.startServer(context)
                                 }
                             }
-                        },
-                        modifier = Modifier.size(100.dp),
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (serverRunning) Success else Color.White.copy(alpha = 0.15f),
-                            contentColor = if (serverRunning) MaterialTheme.colorScheme.onSecondary else Accent
-                        )
-                    ) {
-                        Icon(
-                            imageVector = if (serverRunning) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                            contentDescription = if (serverRunning) "Stop" else "Start",
-                            modifier = Modifier.size(40.dp),
-                            tint = if (serverRunning) MaterialTheme.colorScheme.onSecondary else Accent
-                        )
+                        }
+
+                        if (serverRunning) {
+                            OutlinedButton(
+                                onClick = toggleAction,
+                                border = BorderStroke(1.dp, NeuralliteColors.borderStrong),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = NeuralliteColors.surfaceLevel2,
+                                    contentColor = NeuralliteColors.textPrimary,
+                                ),
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .semantics { contentDescription = "Stop" },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Stop,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Stop", fontWeight = FontWeight.SemiBold)
+                            }
+                        } else {
+                            Button(
+                                onClick = toggleAction,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = NeuralliteColors.primary,
+                                    contentColor = NeuralliteColors.onPrimary,
+                                ),
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .semantics { contentDescription = "Start" },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Start", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = if (serverRunning) "Server Running" else "Server Stopped",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (serverRunning) Success else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Text(
-                    text = "Model: $activeModelName",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                if (isInferring) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    TextButton(onClick = { viewModel.stopInference() }) {
-                        Text(
-                            text = "Stop Active Inference",
-                            color = Error,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp
-                        )
+                    if (isServerInferring) {
+                        Spacer(modifier = Modifier.height(NeuralliteSpace.md))
+                        Button(
+                            onClick = { viewModel.stopInference() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NeuralliteColors.roseContainer,
+                                contentColor = NeuralliteColors.rose,
+                            ),
+                            border = BorderStroke(1.dp, NeuralliteColors.roseBorder),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Stop,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Stop Active Inference", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
         }
 
-        // ── Server Error Banner ──────────────────────────────────────────────
+        // ── Server Error Banner ────────────────────────────────────────────
         serverError?.let { err ->
-            item {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Error.copy(alpha = 0.14f),
-                    modifier = Modifier.fillMaxWidth()
+            item(key = "server_error", contentType = "server_error") {
+                ObsidianSurfaceCard(
+                    containerColor = NeuralliteColors.roseContainer,
+                    borderColor = NeuralliteColors.roseBorder,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.padding(start = NeuralliteSpace.md, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = err,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Error,
-                            modifier = Modifier.weight(1f)
+                            color = NeuralliteColors.rose,
+                            modifier = Modifier.weight(1f),
                         )
-                        IconButton(onClick = { viewModel.clearServerError() }) {
+                        IconButton(
+                            onClick = { viewModel.clearServerError() },
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                        ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
                                 contentDescription = "Dismiss error",
-                                tint = Error,
-                                modifier = Modifier.size(18.dp)
+                                tint = NeuralliteColors.rose,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
@@ -255,58 +345,50 @@ fun ServerScreen(viewModel: NeuralliteViewModel) {
             }
         }
 
-        // ── Endpoints ────────────────────────────────────────────────────────
-        item {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+        // ── Endpoints ──────────────────────────────────────────────────────
+        item(key = "endpoints", contentType = "endpoints") {
+            ObsidianSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(NeuralliteSpace.lg)) {
                     Text(
                         text = "Endpoints",
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                        color = NeuralliteColors.textSecondary,
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(NeuralliteSpace.md))
 
                     EndpointRow(
                         label = "Local",
                         url = "http://localhost:$displayPort/v1",
-                        context = context
+                        context = context,
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(NeuralliteSpace.xs))
 
                     EndpointRow(
                         label = "LAN",
                         url = "http://$lanIp:$displayPort/v1",
-                        context = context
+                        context = context,
                     )
                 }
             }
         }
 
-        // ── API Token ────────────────────────────────────────────────────────
-        item {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+        // ── API Token ──────────────────────────────────────────────────────
+        item(key = "api_token", contentType = "api_token") {
+            ObsidianSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(NeuralliteSpace.lg)) {
                     Text(
                         text = "API Token",
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                        color = NeuralliteColors.textSecondary,
                     )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(NeuralliteSpace.xs))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val tokenDisplay = when {
                             apiToken.isBlank() -> "Generating…"
@@ -315,43 +397,43 @@ fun ServerScreen(viewModel: NeuralliteViewModel) {
                         }
                         Text(
                             text = tokenDisplay,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp
-                            ),
-                            color = Accent,
-                            modifier = Modifier.weight(1f)
+                            style = NeuralliteMono.monoSmall,
+                            color = NeuralliteColors.textPrimary,
+                            modifier = Modifier.weight(1f),
                         )
 
                         IconButton(
                             onClick = { tokenVisible = !tokenVisible },
-                            enabled = apiToken.isNotBlank()
+                            enabled = apiToken.isNotBlank(),
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                         ) {
                             Icon(
                                 imageVector = if (tokenVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                                 contentDescription = "Toggle visibility",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = NeuralliteColors.textSecondary,
                             )
                         }
 
                         IconButton(
-                            onClick = {
-                                copyToClipboard(context, "API Token", apiToken)
-                            },
-                            enabled = apiToken.isNotBlank()
+                            onClick = { copyToClipboard(context, "API Token", apiToken) },
+                            enabled = apiToken.isNotBlank(),
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.ContentCopy,
                                 contentDescription = "Copy",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = NeuralliteColors.textSecondary,
                             )
                         }
 
-                        IconButton(onClick = { showRegenerateDialog = true }) {
+                        IconButton(
+                            onClick = { showRegenerateDialog = true },
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                        ) {
                             Icon(
                                 imageVector = Icons.Filled.Refresh,
                                 contentDescription = "Regenerate",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = NeuralliteColors.textSecondary,
                             )
                         }
                     }
@@ -359,106 +441,109 @@ fun ServerScreen(viewModel: NeuralliteViewModel) {
             }
         }
 
-        // ── Live Metrics ─────────────────────────────────────────────────────
-        item {
+        // ── Live Metrics ───────────────────────────────────────────────────
+        item(key = "metrics", contentType = "metrics") {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(NeuralliteSpace.md),
             ) {
                 MetricCard(
                     title = "Requests",
                     value = "$totalRequests",
                     icon = Icons.Filled.Http,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
+                    modifier = Modifier.weight(1f),
                 )
                 MetricCard(
                     title = "Avg tok/s",
                     value = "%.1f".format(avgTokPerSec),
                     icon = Icons.Filled.Speed,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
 
-        // ── Request Log Header ───────────────────────────────────────────────
-        item {
+        // ── Request Log Header ─────────────────────────────────────────────
+        item(key = "log_header", contentType = "log_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(NeuralliteSpace.sm),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "Request Log",
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-                    modifier = Modifier.weight(1f)
+                    color = NeuralliteColors.textSecondary,
+                    modifier = Modifier.weight(1f),
                 )
                 if (visibleLogs.isNotEmpty()) {
-                    TextButton(onClick = { viewModel.clearServerEvents() }) {
-                        Text("Clear", color = Accent, fontSize = 12.sp)
+                    TextButton(
+                        onClick = { viewModel.clearServerEvents() },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = "Clear",
+                            color = NeuralliteColors.textPrimary,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
                     }
                 }
             }
         }
 
         if (visibleLogs.isEmpty()) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth()
+            item(key = "log_empty", contentType = "log_empty") {
+                ObsidianSurfaceCard(
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = "No requests yet",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
+                        color = NeuralliteColors.textMuted,
+                        modifier = Modifier.padding(NeuralliteSpace.lg),
                     )
                 }
             }
         } else {
-            items(visibleLogs, key = { it.id }) { event ->
+            items(visibleLogs, key = { it.id }, contentType = { "log_row" }) { event ->
                 RequestLogRow(
                     method = event.method,
                     path = event.path,
                     statusCode = event.statusCode,
                     durationMs = event.durationMs,
-                    timestamp = event.timestampMs
+                    timestamp = event.timestampMs,
                 )
             }
         }
 
-        item { Spacer(modifier = Modifier.height(8.dp)) }
+        item(key = "bottom_spacer", contentType = "spacer") { Spacer(modifier = Modifier.height(NeuralliteSpace.sm)) }
     }
 
-    // ── Regenerate Token Dialog ───────────────────────────────────────────
+    // ── Regenerate Token Dialog ────────────────────────────────────────────
     if (showRegenerateDialog) {
         AlertDialog(
             onDismissRequest = { showRegenerateDialog = false },
-            title = { Text("Regenerate API Token") },
+            title = { Text("Regenerate API Token", color = NeuralliteColors.textPrimary) },
             text = {
-                Text("This will invalidate the current token. All connected clients will need to update their token.")
+                Text(
+                    "This will invalidate the current token. All connected clients will need to update their token.",
+                    color = NeuralliteColors.textSecondary,
+                )
             },
             confirmButton = {
                 TextButton(onClick = {
                     showRegenerateDialog = false
                     viewModel.regenerateApiToken(context)
                 }) {
-                    Text("Regenerate", color = Accent)
+                    Text("Regenerate", color = NeuralliteColors.primary)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRegenerateDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", color = NeuralliteColors.textSecondary)
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = NeuralliteColors.surfaceLevel1,
         )
     }
 }
@@ -468,34 +553,30 @@ private fun EndpointRow(label: String, url: String, context: Context) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable {
-                copyToClipboard(context, "Endpoint", url)
-            }
-            .padding(vertical = 4.dp),
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable { copyToClipboard(context, "Endpoint", url) }
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(NeuralliteSpace.md),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = NeuralliteColors.textMuted,
             )
             Text(
                 text = url,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Monospace
-                ),
-                color = Accent,
-                fontSize = 13.sp
+                style = NeuralliteMono.monoSmall,
+                color = NeuralliteColors.textPrimary,
             )
         }
         Icon(
             imageVector = Icons.Filled.ContentCopy,
-            contentDescription = "Copy",
+            contentDescription = "Copy $label endpoint",
             modifier = Modifier.size(16.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = NeuralliteColors.textSecondary,
         )
     }
 }

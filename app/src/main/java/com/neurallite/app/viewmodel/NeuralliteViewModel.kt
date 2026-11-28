@@ -10,12 +10,16 @@ import com.neurallite.app.models.ModelCatalog
 import com.neurallite.app.models.ModelInfo
 import com.neurallite.app.models.ModelManager
 import com.neurallite.app.models.ModelState
+import com.neurallite.app.server.LlamaInferenceBackend
 import com.neurallite.app.server.NeuralliteServerService
 import com.neurallite.app.server.ServerEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -79,6 +83,30 @@ class NeuralliteViewModel(application: Application) : AndroidViewModel(applicati
     val serverError: StateFlow<String?> = NeuralliteServerService.serverError
     val isInferring: StateFlow<Boolean> = LlamaEngine.isInferring
     val loadedModelConfig: StateFlow<Pair<Int, Int>?> = modelManager.loadedConfig
+
+    private val chatController = ChatController(
+        backend = LlamaInferenceBackend,
+        engineInferring = LlamaEngine.isInferring,
+        scope = viewModelScope,
+        activeEngineToken = LlamaEngine.activeCancelToken
+    )
+
+    val chatMessages: StateFlow<List<ChatMessageUi>> = chatController.messages
+    val isChatGenerating: StateFlow<Boolean> = chatController.isGenerating
+    val isChatQueued: StateFlow<Boolean> = chatController.isQueued
+    val chatError: StateFlow<String?> = chatController.chatError
+    val isServerInferring: StateFlow<Boolean> = combine(
+        LlamaEngine.isInferring,
+        LlamaEngine.activeCancelToken,
+        chatController.isGenerating,
+        chatController.isQueued
+    ) { engineBusy, activeToken, chatGenerating, chatQueued ->
+        when {
+            !engineBusy -> false
+            activeToken != null -> !chatController.isChatToken(activeToken)
+            else -> !chatGenerating || chatQueued
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val _config = MutableStateFlow(loadPersistedConfig())
     val config: StateFlow<Config> = _config.asStateFlow()
@@ -222,7 +250,7 @@ class NeuralliteViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun stopInference() {
-        LlamaEngine.stopCurrentInference()
+        LlamaEngine.stopInferenceIf { token -> !chatController.isChatToken(token) }
     }
 
     fun clearServerError() {
@@ -231,6 +259,29 @@ class NeuralliteViewModel(application: Application) : AndroidViewModel(applicati
 
     fun clearServerEvents() {
         NeuralliteServerService.clearServerEvents()
+    }
+
+    // ── In-app Chat actions ─────────────────────────────────────────────────
+
+    fun sendChatMessage(rawText: String) {
+        val cfg = _config.value
+        chatController.sendMessage(
+            rawText = rawText,
+            temperature = cfg.temperature,
+            maxTokens = cfg.maxTokens
+        )
+    }
+
+    fun stopChatGeneration() {
+        chatController.stopGeneration()
+    }
+
+    fun clearChat() {
+        chatController.clearChat()
+    }
+
+    fun clearChatError() {
+        chatController.clearError()
     }
 
     // ── Config persistence & live propagation ───────────────────────────────
@@ -300,6 +351,7 @@ class NeuralliteViewModel(application: Application) : AndroidViewModel(applicati
         )
 
     override fun onCleared() {
+        chatController.stopGeneration()
         modelManager.destroy()
         super.onCleared()
     }

@@ -11,6 +11,11 @@ local.properties
 *.iml
 screen*.png
 window_dump.xml
+.ui-audit/
+.kotlin/
+.agents/
+ANTIGRAVITY_SETUP_INSTRUCTIONS.md
+*.hprof
 jdk*/
 *.gguf
 *.zip
