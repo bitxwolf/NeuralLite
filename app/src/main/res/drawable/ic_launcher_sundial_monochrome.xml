@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Hexagonal perimeter edges (bolder strokes for Material You monochrome) -->
+    <path
+        android:pathData="M54,30 L74.78,42 L74.78,66 L54,78 L33.22,66 L33.22,42 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.4" />
+
+    <!-- Radial attention edges from central core -->
+    <path
+        android:pathData="M54,54 L54,30 M54,54 L74.78,42 M54,54 L74.78,66 M54,54 L54,78 M54,54 L33.22,66 M54,54 L33.22,42"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4" />
+
+    <!-- Subtle core attention ring -->
+    <path
+        android:pathData="M54,43.5 a10.5,10.5 0 1,0 0,21 a10.5,10.5 0 1,0 0,-21 z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6" />
+
+    <!-- 6 outer hexagonal nodes -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,26.5 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M74.78,38.5 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M74.78,62.5 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,74.5 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M33.22,62.5 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M33.22,38.5 a3.5,3.5 0 1,0 0,7 a3.5,3.5 0 1,0 0,-7 z" />
+
+    <!-- Central core node -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,48 a6,6 0 1,0 0,12 a6,6 0 1,0 0,-12 z" />
+</vector>

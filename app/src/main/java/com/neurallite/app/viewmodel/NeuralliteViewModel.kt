@@ -13,6 +13,7 @@ import com.neurallite.app.models.ModelState
 import com.neurallite.app.server.LlamaInferenceBackend
 import com.neurallite.app.server.NeuralliteServerService
 import com.neurallite.app.server.ServerEvent
+import com.neurallite.app.sundial.AttentionSundialManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,6 +40,7 @@ class NeuralliteViewModel(application: Application) : AndroidViewModel(applicati
         val corsEnabled: Boolean = true,
         val mdnsEnabled: Boolean = true,
         val wakelockEnabled: Boolean = true,
+        val dynamicIconEnabled: Boolean = true,
     )
 
     // ── Dependencies ────────────────────────────────────────────────────────
@@ -297,6 +299,10 @@ class NeuralliteViewModel(application: Application) : AndroidViewModel(applicati
             defaultMaxTokens = newConfig.maxTokens
         )
 
+        if (previous.dynamicIconEnabled != newConfig.dynamicIconEnabled) {
+            AttentionSundialManager.syncWorkSchedule(getApplication(), newConfig.dynamicIconEnabled)
+        }
+
         if (_serverRunning.value &&
             (previous.mdnsEnabled != newConfig.mdnsEnabled ||
                 previous.wakelockEnabled != newConfig.wakelockEnabled)
@@ -314,7 +320,8 @@ class NeuralliteViewModel(application: Application) : AndroidViewModel(applicati
         serverPort = configPrefs.getInt("serverPort", 8080).coerceIn(1024, 65535),
         corsEnabled = configPrefs.getBoolean("corsEnabled", true),
         mdnsEnabled = configPrefs.getBoolean("mdnsEnabled", true),
-        wakelockEnabled = configPrefs.getBoolean("wakelockEnabled", true)
+        wakelockEnabled = configPrefs.getBoolean("wakelockEnabled", true),
+        dynamicIconEnabled = configPrefs.getBoolean(AttentionSundialManager.KEY_DYNAMIC_ICON_ENABLED, true)
     )
 
     private fun persistConfig(cfg: Config) {
@@ -327,6 +334,7 @@ class NeuralliteViewModel(application: Application) : AndroidViewModel(applicati
             .putBoolean("corsEnabled", cfg.corsEnabled)
             .putBoolean("mdnsEnabled", cfg.mdnsEnabled)
             .putBoolean("wakelockEnabled", cfg.wakelockEnabled)
+            .putBoolean(AttentionSundialManager.KEY_DYNAMIC_ICON_ENABLED, cfg.dynamicIconEnabled)
             .apply()
     }
 

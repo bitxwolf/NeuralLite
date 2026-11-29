@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Midday (11:00-16:59 — Peak Inference): full 6-node graph active (#FFFFFF nodes, #38BDF8 core & synapses) -->
+
+    <!-- Full hexagonal perimeter synapses -->
+    <path
+        android:pathData="M54,30 L74.78,42 L74.78,66 L54,78 L33.22,66 L33.22,42 Z"
+        android:strokeAlpha="0.85"
+        android:strokeColor="#38BDF8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.9" />
+
+    <!-- Full radial synapses from central core -->
+    <path
+        android:pathData="M54,54 L54,30 M54,54 L74.78,42 M54,54 L74.78,66 M54,54 L54,78 M54,54 L33.22,66 M54,54 L33.22,42"
+        android:strokeColor="#38BDF8"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.1" />
+
+    <!-- Subtle halos on all 6 nodes & core -->
+    <path
+        android:fillAlpha="0.22"
+        android:fillColor="#38BDF8"
+        android:pathData="M54,24.8 a5.2,5.2 0 1,0 0,10.4 a5.2,5.2 0 1,0 0,-10.4 z" />
+    <path
+        android:fillAlpha="0.22"
+        android:fillColor="#38BDF8"
+        android:pathData="M74.78,36.8 a5.2,5.2 0 1,0 0,10.4 a5.2,5.2 0 1,0 0,-10.4 z" />
+    <path
+        android:fillAlpha="0.22"
+        android:fillColor="#38BDF8"
+        android:pathData="M74.78,60.8 a5.2,5.2 0 1,0 0,10.4 a5.2,5.2 0 1,0 0,-10.4 z" />
+    <path
+        android:fillAlpha="0.22"
+        android:fillColor="#38BDF8"
+        android:pathData="M54,72.8 a5.2,5.2 0 1,0 0,10.4 a5.2,5.2 0 1,0 0,-10.4 z" />
+    <path
+        android:fillAlpha="0.22"
+        android:fillColor="#38BDF8"
+        android:pathData="M33.22,60.8 a5.2,5.2 0 1,0 0,10.4 a5.2,5.2 0 1,0 0,-10.4 z" />
+    <path
+        android:fillAlpha="0.22"
+        android:fillColor="#38BDF8"
+        android:pathData="M33.22,36.8 a5.2,5.2 0 1,0 0,10.4 a5.2,5.2 0 1,0 0,-10.4 z" />
+    <path
+        android:pathData="M54,44.0 a10.0,10.0 0 1,0 0,20.0 a10.0,10.0 0 1,0 0,-20.0 z"
+        android:strokeAlpha="0.50"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="1.5" />
+
+    <!-- All 6 outer nodes crisp white -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,26.8 a3.2,3.2 0 1,0 0,6.4 a3.2,3.2 0 1,0 0,-6.4 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M74.78,38.8 a3.2,3.2 0 1,0 0,6.4 a3.2,3.2 0 1,0 0,-6.4 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M74.78,62.8 a3.2,3.2 0 1,0 0,6.4 a3.2,3.2 0 1,0 0,-6.4 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,74.8 a3.2,3.2 0 1,0 0,6.4 a3.2,3.2 0 1,0 0,-6.4 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33.22,62.8 a3.2,3.2 0 1,0 0,6.4 a3.2,3.2 0 1,0 0,-6.4 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33.22,38.8 a3.2,3.2 0 1,0 0,6.4 a3.2,3.2 0 1,0 0,-6.4 z" />
+
+    <!-- Central core node -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M54,48.2 a5.8,5.8 0 1,0 0,11.6 a5.8,5.8 0 1,0 0,-11.6 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,51.4 a2.6,2.6 0 1,0 0,5.2 a2.6,2.6 0 1,0 0,-5.2 z" />
+</vector>

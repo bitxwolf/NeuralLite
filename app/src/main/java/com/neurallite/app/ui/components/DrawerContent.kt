@@ -596,9 +596,19 @@ private fun ConfigPanel(viewModel: NeuralliteViewModel) {
             }
         }
 
+        // ── Appearance ─────────────────────────────────────────────────────
+        ConfigSectionCard(title = "Appearance") {
+            ToggleSetting(
+                label = "Dynamic Time-of-Day Icon",
+                description = "Shift launcher icon across Morning, Midday, Evening, and Night",
+                checked = config.dynamicIconEnabled,
+                onToggle = { viewModel.updateConfig(config.copy(dynamicIconEnabled = it)) },
+            )
+        }
+
         // ── App Info ───────────────────────────────────────────────────────
         ConfigSectionCard(title = "App Info") {
-            ConfigInfoItem(label = "Version", value = "1.1.0")
+            ConfigInfoItem(label = "Version", value = "1.2.0")
             ConfigInfoItem(label = "Package", value = "com.neurallite.app")
             ConfigInfoItem(label = "Model Path", value = "Android/data/…/files/models/")
         }

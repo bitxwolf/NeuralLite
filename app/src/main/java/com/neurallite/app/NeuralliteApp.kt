@@ -2,6 +2,7 @@ package com.neurallite.app
 
 import android.app.Application
 import android.util.Log
+import com.neurallite.app.sundial.AttentionSundialManager
 
 /**
  * Neurallite [Application] entry-point.
@@ -22,6 +23,7 @@ class NeuralliteApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        AttentionSundialManager.init(this)
         Log.i(TAG, "Neurallite application created")
         Log.d(TAG, "Process: ${android.os.Process.myPid()}, SDK: ${android.os.Build.VERSION.SDK_INT}")
     }
